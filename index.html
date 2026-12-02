@@ -735,8 +735,19 @@ async function linkTg(target){
   b.innerHTML = target === 'group'
     ? `<p>Aşağıdaki butona bas, Telegram'da aile grubunu seç. Bot gruba eklenince bağlantı otomatik kurulur.</p><a class="btn red" href="${esc(url)}" target="_blank" rel="noopener">Telegram'da grubu seç</a><p class="lede">Kod 30 dakika geçerli.</p>`
     : `<p>Butona bas, Telegram'da <b>Başlat</b>'a dokun. Bağlantı otomatik kurulur.</p><a class="btn red" href="${esc(url)}" target="_blank" rel="noopener">Telegram'da aç</a>
-       <p class="lede">Açılmazsa botu (@${esc(S.bot)}) bulup şunu yaz:</p><div class="code">/start ${esc(code)}</div><p class="lede">Kod 30 dakika geçerli. Bağladıktan sonra bu sayfayı yenile.</p>`;
+       <p class="lede">Açılmazsa botu (@${esc(S.bot)}) bulup şunu yaz:</p><div class="code">/start ${esc(code)}</div><p class="lede">Kod 30 dakika geçerli. Bağlantı kurulunca bu pencere kendiliğinden kapanır; bağlantıya bir kez dokunman yeterli.</p>`;
   $('d-tg').showModal();
+  clearInterval(S.tgPoll);
+  const t0 = Date.now();
+  S.tgPoll = setInterval(async () => {
+    if (!$('d-tg').open || Date.now() - t0 > 10 * 60 * 1000) { clearInterval(S.tgPoll); return; }
+    try {
+      const ok = target === 'group'
+        ? (await q(sb.from('households').select('telegram_group_chat_id').eq('id', S.hh.id).single())).telegram_group_chat_id
+        : (await q(sb.from('household_members').select('telegram_chat_id').eq('household_id', S.hh.id).eq('user_id', S.user.id).single())).telegram_chat_id;
+      if (ok){ clearInterval(S.tgPoll); $('d-tg').close(); toast(target === 'group' ? 'Aile grubu bağlandı' : 'Telegram bağlandı'); await load(); }
+    } catch (e) {}
+  }, 3000);
 }
 
 // ---- Giriş akışı ----
